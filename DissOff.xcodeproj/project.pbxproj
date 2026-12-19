@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		113A3985377F9F1695DFEC16 /* DisplayManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9BC538250E98DF8E558C24F /* DisplayManager.swift */; };
 		3062ECF75AC8AABDDBD302A0 /* DissOffApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47DA29C04A0F2A53A69BB05E /* DissOffApp.swift */; };
+		7F2E9D5AEDD2095199724814 /* LoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B5A106448274567C6399FA /* LoginItem.swift */; };
 		9689688825BA6ADC70640B58 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD919ED421AF616DB6D69D5 /* ContentView.swift */; };
 		D88568F6621E7988CDE63A22 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D296BD38BB8E19EB8A659C0 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
@@ -20,6 +21,7 @@
 		55A300FAD2FBE6E0F0D7D283 /* DissOff.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DissOff.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A3C7D3E4F97B95310DB20EC7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A9BC538250E98DF8E558C24F /* DisplayManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayManager.swift; sourceTree = "<group>"; };
+		D4B5A106448274567C6399FA /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -47,6 +49,7 @@
 				A9BC538250E98DF8E558C24F /* DisplayManager.swift */,
 				47DA29C04A0F2A53A69BB05E /* DissOffApp.swift */,
 				A3C7D3E4F97B95310DB20EC7 /* Info.plist */,
+				D4B5A106448274567C6399FA /* LoginItem.swift */,
 			);
 			path = DissOff;
 			sourceTree = "<group>";
@@ -128,6 +131,7 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
 			);
 			name = "Numéro de build";
 			outputFileListPaths = (
@@ -148,6 +152,7 @@
 				9689688825BA6ADC70640B58 /* ContentView.swift in Sources */,
 				113A3985377F9F1695DFEC16 /* DisplayManager.swift in Sources */,
 				3062ECF75AC8AABDDBD302A0 /* DissOffApp.swift in Sources */,
+				7F2E9D5AEDD2095199724814 /* LoginItem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

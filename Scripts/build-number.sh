@@ -22,3 +22,10 @@ if [ "$hash" != "$last_hash" ]; then
 fi
 
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $number" "$plist"
+
+# Le plist a été modifié après la signature : on re-signe le bundle.
+app="${TARGET_BUILD_DIR}/${WRAPPER_NAME}"
+if [ -n "$EXPANDED_CODE_SIGN_IDENTITY" ]; then
+    xattr -cr "$app" 2>/dev/null || true
+    /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --preserve-metadata=identifier,entitlements,flags "$app"
+fi

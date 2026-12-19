@@ -25,6 +25,8 @@ targets:
         script: |
           # Incrémente le numéro de build quand les sources ont changé (voir Scripts/build-number.sh).
           /bin/sh "${PROJECT_DIR}/Scripts/build-number.sh"
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         basedOnDependencyAnalysis: false
     settings:
       base:
@@ -35,6 +37,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: DissOff
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: NO

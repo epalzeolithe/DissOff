@@ -33,13 +33,15 @@ struct DissOffApp: App {
 struct MenuContent: View {
     @Environment(DisplayManager.self) private var manager
     @Environment(\.openWindow) private var openWindow
+    private let login = LoginItem.shared
 
     var body: some View {
         ForEach(manager.displays) { d in
             Button {
                 manager.toggle(d)
             } label: {
-                Label(d.name, systemImage: d.isActive ? "checkmark.circle.fill" : "circle")
+                Label("\(d.name) — \(d.isActive ? "Connecté" : "Déconnecté")",
+                      systemImage: d.isActive ? "checkmark.circle.fill" : "circle")
             }
             .disabled(d.isActive && !manager.canDisconnect(d))
         }
@@ -49,6 +51,7 @@ struct MenuContent: View {
             openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true)
         }
         Divider()
+        Toggle("Ouvrir à l’ouverture de session", isOn: Binding(get: { login.isEnabled }, set: { login.set($0) }))
         Text(AppInfo.label)
         Button("Quitter") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }

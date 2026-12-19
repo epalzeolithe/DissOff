@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(DisplayManager.self) private var manager
+    private let login = LoginItem.shared
 
     var body: some View {
         @Bindable var manager = manager
@@ -51,13 +52,24 @@ struct ContentView: View {
     private func footer(reconnect: Binding<Bool>) -> some View {
         VStack(spacing: 8) {
             Divider()
-            HStack {
+            VStack(alignment: .leading, spacing: 6) {
                 Toggle("Reconnecter les écrans en quittant", isOn: reconnect)
-                    .toggleStyle(.switch).controlSize(.small)
-                Spacer()
-                Text(AppInfo.label).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Toggle("Ouvrir à l’ouverture de session", isOn: Binding(get: { login.isEnabled }, set: { login.set($0) }))
+                if let e = login.error { Text(e).font(.caption).foregroundStyle(.orange) }
             }
-            .padding(.horizontal, 20).padding(.bottom, 10)
+            .toggleStyle(.switch).controlSize(.small)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            HStack {
+                Text(AppInfo.label).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Spacer()
+                Button("Fermer la fenêtre") { NSApp.keyWindow?.close() }
+                    .keyboardShortcut("w")
+                Button("Quitter DissOff", systemImage: "power") { NSApp.terminate(nil) }
+                    .buttonStyle(.glassProminent).tint(.red)
+                    .keyboardShortcut("q")
+            }
+            .padding(.horizontal, 20).padding(.bottom, 12)
         }
     }
 }
