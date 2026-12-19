@@ -23,36 +23,10 @@ struct DissOffApp: App {
         .windowResizability(.contentSize)
         .defaultSize(width: 460, height: 560)
 
-        MenuBarExtra("DissOff", systemImage: "display.2") {
-            MenuContent().environment(manager)
+        MenuBarExtra("DissOff", systemImage: manager.hasDisconnected ? "display.trianglebadge.exclamationmark" : "display.2") {
+            MenuPanel().environment(manager)
         }
-        .menuBarExtraStyle(.menu)
+        .menuBarExtraStyle(.window)
     }
 }
 
-struct MenuContent: View {
-    @Environment(DisplayManager.self) private var manager
-    @Environment(\.openWindow) private var openWindow
-    private let login = LoginItem.shared
-
-    var body: some View {
-        ForEach(manager.displays) { d in
-            Button {
-                manager.toggle(d)
-            } label: {
-                Label("\(d.name) — \(d.isActive ? "Connecté" : "Déconnecté")",
-                      systemImage: d.isActive ? "checkmark.circle.fill" : "circle")
-            }
-            .disabled(d.isActive && !manager.canDisconnect(d))
-        }
-        Divider()
-        Button("Tout reconnecter") { manager.reconnectAll() }.disabled(!manager.hasDisconnected)
-        Button("Ouvrir DissOff") {
-            openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true)
-        }
-        Divider()
-        Toggle("Ouvrir à l’ouverture de session", isOn: Binding(get: { login.isEnabled }, set: { login.set($0) }))
-        Text(AppInfo.label)
-        Button("Quitter") { NSApp.terminate(nil) }.keyboardShortcut("q")
-    }
-}

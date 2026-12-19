@@ -12,10 +12,12 @@
 		7F2E9D5AEDD2095199724814 /* LoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B5A106448274567C6399FA /* LoginItem.swift */; };
 		9689688825BA6ADC70640B58 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD919ED421AF616DB6D69D5 /* ContentView.swift */; };
 		D88568F6621E7988CDE63A22 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D296BD38BB8E19EB8A659C0 /* Assets.xcassets */; };
+		ED502EFDCE8EB58961A43812 /* MenuPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10397BF1B95AC071FCC38B7E /* MenuPanel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0D296BD38BB8E19EB8A659C0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		10397BF1B95AC071FCC38B7E /* MenuPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuPanel.swift; sourceTree = "<group>"; };
 		3DD919ED421AF616DB6D69D5 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		47DA29C04A0F2A53A69BB05E /* DissOffApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DissOffApp.swift; sourceTree = "<group>"; };
 		55A300FAD2FBE6E0F0D7D283 /* DissOff.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DissOff.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -50,6 +52,7 @@
 				47DA29C04A0F2A53A69BB05E /* DissOffApp.swift */,
 				A3C7D3E4F97B95310DB20EC7 /* Info.plist */,
 				D4B5A106448274567C6399FA /* LoginItem.swift */,
+				10397BF1B95AC071FCC38B7E /* MenuPanel.swift */,
 			);
 			path = DissOff;
 			sourceTree = "<group>";
@@ -153,6 +156,7 @@
 				113A3985377F9F1695DFEC16 /* DisplayManager.swift in Sources */,
 				3062ECF75AC8AABDDBD302A0 /* DissOffApp.swift in Sources */,
 				7F2E9D5AEDD2095199724814 /* LoginItem.swift in Sources */,
+				ED502EFDCE8EB58961A43812 /* MenuPanel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

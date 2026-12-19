@@ -82,7 +82,7 @@ struct DisplayCard: View {
         HStack(spacing: 14) {
             Image(systemName: display.isBuiltin ? "laptopcomputer" : "display")
                 .font(.title2)
-                .foregroundStyle(display.isActive ? Color.accentColor : .secondary)
+                .foregroundStyle(display.isActive ? Color.green : Color.red)
                 .frame(width: 40)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -90,8 +90,12 @@ struct DisplayCard: View {
                     if display.isMain { badge("Principal", .blue) }
                     if display.isMirrored { badge("Miroir", .purple) }
                 }
-                Text(display.isActive ? display.resolutionText : "Déconnecté")
-                    .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                HStack(spacing: 8) {
+                    StatusPill(active: display.isActive)
+                    if display.isActive {
+                        Text(display.resolutionText).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
             }
             Spacer()
             Toggle("", isOn: Binding(get: { display.isActive }, set: { manager.setEnabled(display.id, $0) }))
