@@ -90,6 +90,7 @@ struct DisplayCard: View {
                     if display.isMain { badge("Principal", .blue) }
                     if display.isMirrored { badge("Miroir", .purple) }
                 }
+                ShortcutRecorder(displayKey: display.key).padding(.top, 2)
                 HStack(spacing: 8) {
                     StatusPill(active: display.isActive)
                     if display.isActive {

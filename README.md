@@ -11,6 +11,7 @@ Application macOS moderne (SwiftUI, Liquid Glass) pour **connecter / déconnecte
 - Option « Reconnecter les écrans en quittant » (activée par défaut).
 - Changement appliqué pour la session seulement : un redémarrage rétablit tous les écrans.
 - Version et numéro de build affichés dans la fenêtre et le menu.
+- Raccourcis clavier globaux par écran (⌘, ⌃ ou ⌥ requis ; enregistrés par identité matérielle de l’écran).
 - Démarrage à l’ouverture de session (SMAppService), boutons Fermer/Quitter dans la fenêtre.
 - Icône générée par `swift Scripts/make-icon.swift`.
 - Schéma d’URL `dissoff://` : ouvre la fenêtre principale (chemin et paramètres facultatifs).

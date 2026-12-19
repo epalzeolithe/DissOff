@@ -80,6 +80,11 @@ struct MenuPanel: View {
                 .font(.title3).foregroundStyle(color).frame(width: 26)
             Text(d.name).font(.subheadline.weight(.medium)).lineLimit(1)
             Spacer(minLength: 4)
+            if let sc = manager.shortcuts[d.key] {
+                Text(sc.display).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+            }
             Toggle("", isOn: Binding(get: { d.isActive }, set: { manager.setEnabled(d.id, $0) }))
                 .toggleStyle(.switch).labelsHidden().controlSize(.small)
                 .disabled(d.isActive && !manager.canDisconnect(d))

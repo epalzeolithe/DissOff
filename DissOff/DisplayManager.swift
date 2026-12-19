@@ -8,6 +8,7 @@ private func CGSConfigureDisplayEnabled(_ config: CGDisplayConfigRef?, _ display
 
 struct DisplayItem: Identifiable, Equatable {
     let id: CGDirectDisplayID
+    var key: String         // identité stable (fabricant-modèle-série), survit aux redémarrages
     var name: String
     var isActive: Bool
     var isBuiltin: Bool
@@ -25,7 +26,7 @@ struct DisplayItem: Identifiable, Equatable {
     }
 }
 
-private struct StoredDisplay: Codable { var id: UInt32; var name: String; var builtin: Bool }
+private struct StoredDisplay: Codable { var id: UInt32; var name: String; var builtin: Bool; var key: String? }
 
 @MainActor
 @Observable
@@ -47,6 +48,9 @@ final class DisplayManager {
            let list = try? JSONDecoder().decode([StoredDisplay].self, from: data) {
             stored = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
         }
+        if let data = UserDefaults.standard.data(forKey: "shortcuts"),
+           let sc = try? JSONDecoder().decode([String: Shortcut].self, from: data) { shortcuts = sc }
+        reloadShortcuts()
         CGDisplayRegisterReconfigurationCallback({ _, flags, _ in
             if flags.contains(.beginConfigurationFlag) { return }
             DispatchQueue.main.async { DisplayManager.shared.refresh() }
@@ -76,16 +80,17 @@ final class DisplayManager {
             let builtin = CGDisplayIsBuiltin(id) != 0
             let name = screens[id]?.localizedName ?? stored[id]?.name ?? (builtin ? "Écran intégré" : "Écran \(id)")
             let mode = CGDisplayCopyDisplayMode(id)
+            let key = Self.stableKey(id, builtin: builtin)
             items.append(DisplayItem(
-                id: id, name: name, isActive: isActive, isBuiltin: builtin,
+                id: id, key: key, name: name, isActive: isActive, isBuiltin: builtin,
                 isMain: CGDisplayIsMain(id) != 0, isMirrored: CGDisplayIsInMirrorSet(id) != 0,
                 width: isActive ? (mode?.width ?? 0) : 0, height: isActive ? (mode?.height ?? 0) : 0,
                 refreshRate: isActive ? (mode?.refreshRate ?? 0) : 0, isAvailable: true))
-            if isActive { stored[id] = StoredDisplay(id: id, name: name, builtin: builtin) }
+            if isActive { stored[id] = StoredDisplay(id: id, name: name, builtin: builtin, key: key) }
         }
         // Écrans désactivés qui ne sont plus listés par le système : on les garde pour pouvoir les rebrancher.
         for (id, s) in stored where !items.contains(where: { $0.id == id }) && disabledIDs.contains(id) {
-            items.append(DisplayItem(id: id, name: s.name, isActive: false, isBuiltin: s.builtin, isMain: false,
+            items.append(DisplayItem(id: id, key: s.key ?? "id-\(id)", name: s.name, isActive: false, isBuiltin: s.builtin, isMain: false,
                                      isMirrored: false, width: 0, height: 0, refreshRate: 0, isAvailable: true))
         }
         displays = items.sorted { ($0.isActive ? 0 : 1, $0.id) < ($1.isActive ? 0 : 1, $1.id) }
@@ -128,6 +133,37 @@ final class DisplayManager {
     }
 
     func toggle(_ d: DisplayItem) { setEnabled(d.id, !d.isActive) }
+
+    /// Appelé par un raccourci global.
+    func toggle(key: String) {
+        refresh()
+        guard let d = displays.first(where: { $0.key == key }) else { NSSound.beep(); return }
+        toggle(d)
+        if lastError != nil { NSSound.beep() }
+    }
+
+    static func stableKey(_ id: CGDirectDisplayID, builtin: Bool) -> String {
+        if builtin { return "builtin" }
+        return "\(CGDisplayVendorNumber(id))-\(CGDisplayModelNumber(id))-\(CGDisplaySerialNumber(id))"
+    }
+
+    // MARK: Raccourcis clavier
+
+    private(set) var shortcuts: [String: Shortcut] = [:]
+
+    func setShortcut(_ sc: Shortcut?, for key: String) {
+        if let sc, let other = shortcuts.first(where: { $0.key != key && $0.value == sc }) {
+            let name = displays.first(where: { $0.key == other.key })?.name ?? "un autre écran"
+            lastError = "\(sc.display) est déjà utilisé par « \(name) »."
+            NSSound.beep(); return
+        }
+        lastError = nil
+        shortcuts[key] = sc
+        if let data = try? JSONEncoder().encode(shortcuts) { UserDefaults.standard.set(data, forKey: "shortcuts") }
+        reloadShortcuts()
+    }
+
+    func reloadShortcuts() { HotKeyCenter.shared.register(shortcuts) }
 
     func reconnectAll() {
         for d in displays where !d.isActive { setEnabled(d.id, true) }
