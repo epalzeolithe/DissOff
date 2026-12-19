@@ -1,0 +1,155 @@
+import AppKit
+import CoreGraphics
+import Observation
+
+// API privée de CoreGraphics (utilisée aussi par BetterDisplay) pour activer/désactiver un écran.
+@_silgen_name("CGSConfigureDisplayEnabled")
+private func CGSConfigureDisplayEnabled(_ config: CGDisplayConfigRef?, _ display: CGDirectDisplayID, _ enabled: Bool) -> CGError
+
+struct DisplayItem: Identifiable, Equatable {
+    let id: CGDirectDisplayID
+    var name: String
+    var isActive: Bool
+    var isBuiltin: Bool
+    var isMain: Bool
+    var isMirrored: Bool
+    var width: Int
+    var height: Int
+    var refreshRate: Double
+    var isAvailable: Bool   // false : écran mémorisé mais plus branché
+
+    var resolutionText: String {
+        guard width > 0 else { return "—" }
+        let hz = refreshRate > 0 ? " · \(Int(refreshRate.rounded())) Hz" : ""
+        return "\(width) × \(height)\(hz)"
+    }
+}
+
+private struct StoredDisplay: Codable { var id: UInt32; var name: String; var builtin: Bool }
+
+@MainActor
+@Observable
+final class DisplayManager {
+    static let shared = DisplayManager()
+
+    private(set) var displays: [DisplayItem] = []
+    var lastError: String?
+    var reconnectOnQuit: Bool {
+        didSet { UserDefaults.standard.set(reconnectOnQuit, forKey: "reconnectOnQuit") }
+    }
+
+    private var stored: [UInt32: StoredDisplay] = [:]
+    private let storeKey = "knownDisplays"
+
+    private init() {
+        reconnectOnQuit = UserDefaults.standard.object(forKey: "reconnectOnQuit") as? Bool ?? true
+        if let data = UserDefaults.standard.data(forKey: storeKey),
+           let list = try? JSONDecoder().decode([StoredDisplay].self, from: data) {
+            stored = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+        }
+        CGDisplayRegisterReconfigurationCallback({ _, flags, _ in
+            if flags.contains(.beginConfigurationFlag) { return }
+            DispatchQueue.main.async { DisplayManager.shared.refresh() }
+        }, nil)
+        refresh()
+    }
+
+    var activeCount: Int { displays.filter { $0.isActive }.count }
+    var hasDisconnected: Bool { displays.contains { !$0.isActive && $0.isAvailable } }
+
+    func canDisconnect(_ d: DisplayItem) -> Bool { !(d.isActive && activeCount <= 1) }
+
+    func refresh() {
+        let active = Set(list(CGGetActiveDisplayList))
+        let online = list(CGGetOnlineDisplayList)
+        let screens = Dictionary(uniqueKeysWithValues: NSScreen.screens.compactMap { s -> (CGDirectDisplayID, NSScreen)? in
+            guard let n = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
+            return (n.uint32Value, s)
+        })
+
+        var items: [DisplayItem] = []
+        for id in online {
+            let isActive = active.contains(id)
+            let builtin = CGDisplayIsBuiltin(id) != 0
+            let name = screens[id]?.localizedName ?? stored[id]?.name ?? (builtin ? "Écran intégré" : "Écran \(id)")
+            let mode = CGDisplayCopyDisplayMode(id)
+            items.append(DisplayItem(
+                id: id, name: name, isActive: isActive, isBuiltin: builtin,
+                isMain: CGDisplayIsMain(id) != 0, isMirrored: CGDisplayIsInMirrorSet(id) != 0,
+                width: isActive ? (mode?.width ?? 0) : 0, height: isActive ? (mode?.height ?? 0) : 0,
+                refreshRate: isActive ? (mode?.refreshRate ?? 0) : 0, isAvailable: true))
+            if isActive { stored[id] = StoredDisplay(id: id, name: name, builtin: builtin) }
+        }
+        // Écrans désactivés qui ne sont plus listés par le système : on les garde pour pouvoir les rebrancher.
+        for (id, s) in stored where !items.contains(where: { $0.id == id }) && disabledIDs.contains(id) {
+            items.append(DisplayItem(id: id, name: s.name, isActive: false, isBuiltin: s.builtin, isMain: false,
+                                     isMirrored: false, width: 0, height: 0, refreshRate: 0, isAvailable: true))
+        }
+        displays = items.sorted { ($0.isActive ? 0 : 1, $0.id) < ($1.isActive ? 0 : 1, $1.id) }
+        persist()
+    }
+
+    /// Identifiants que nous avons nous-mêmes désactivés (pour les retrouver s'ils disparaissent de la liste).
+    private var disabledIDs: Set<UInt32> {
+        get { Set((UserDefaults.standard.array(forKey: "disabledIDs") as? [Int] ?? []).map { UInt32($0) }) }
+        set { UserDefaults.standard.set(newValue.map(Int.init), forKey: "disabledIDs") }
+    }
+
+    func setEnabled(_ id: CGDirectDisplayID, _ enabled: Bool) {
+        if !enabled, let d = displays.first(where: { $0.id == id }), !canDisconnect(d) {
+            lastError = "Impossible de déconnecter le dernier écran actif."
+            return
+        }
+        lastError = nil
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success else { lastError = "Configuration indisponible."; return }
+        let err = CGSConfigureDisplayEnabled(config, id, enabled)
+        guard err == .success else {
+            CGCancelDisplayConfiguration(config)
+            lastError = "Le système a refusé l’opération (code \(err.rawValue))."
+            return
+        }
+        // .forSession : un redémarrage rétablit toujours les écrans.
+        let done = CGCompleteDisplayConfiguration(config, .forSession)
+        if done != .success { lastError = "Échec de l’application (code \(done.rawValue))."; return }
+        var ids = disabledIDs
+        if enabled { ids.remove(id) } else { ids.insert(id) }
+        disabledIDs = ids
+        refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.refresh() }
+    }
+
+    func toggle(_ d: DisplayItem) { setEnabled(d.id, !d.isActive) }
+
+    func reconnectAll() {
+        for d in displays where !d.isActive { setEnabled(d.id, true) }
+    }
+
+    func applicationWillTerminate() {
+        if reconnectOnQuit { reconnectAll() }
+    }
+
+    private func persist() {
+        let known = disabledIDs
+        let shown = Set(displays.map(\.id))
+        stored = stored.filter { known.contains($0.key) || shown.contains($0.key) }
+        if let data = try? JSONEncoder().encode(Array(stored.values)) {
+            UserDefaults.standard.set(data, forKey: storeKey)
+        }
+    }
+
+    private func list(_ f: (UInt32, UnsafeMutablePointer<CGDirectDisplayID>?, UnsafeMutablePointer<UInt32>?) -> CGError) -> [CGDirectDisplayID] {
+        var count: UInt32 = 0
+        _ = f(0, nil, &count)
+        guard count > 0 else { return [] }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        _ = f(count, &ids, &count)
+        return Array(ids.prefix(Int(count)))
+    }
+}
+
+enum AppInfo {
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
+    static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1" }
+    static var label: String { "Version \(version) · Build \(build)" }
+}
