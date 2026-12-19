@@ -78,21 +78,15 @@ struct MenuPanel: View {
         return HStack(spacing: 10) {
             Image(systemName: d.isBuiltin ? "laptopcomputer" : "display")
                 .font(.title3).foregroundStyle(color).frame(width: 26)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(d.name).font(.subheadline.weight(.medium)).lineLimit(1)
-                HStack(spacing: 6) {
-                    StatusPill(active: d.isActive)
-                    if d.isActive { Text(d.resolutionText).font(.caption2).foregroundStyle(.secondary).monospacedDigit() }
-                }
-            }
+            Text(d.name).font(.subheadline.weight(.medium)).lineLimit(1)
             Spacer(minLength: 4)
             Toggle("", isOn: Binding(get: { d.isActive }, set: { manager.setEnabled(d.id, $0) }))
                 .toggleStyle(.switch).labelsHidden().controlSize(.small)
                 .disabled(d.isActive && !manager.canDisconnect(d))
         }
         .padding(10)
-        .background(color.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .glassEffect(.regular.tint(color.opacity(0.12)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(color.opacity(0.22), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .glassEffect(.regular.tint(color.opacity(0.25)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .animation(.snappy, value: d.isActive)
     }
 }
