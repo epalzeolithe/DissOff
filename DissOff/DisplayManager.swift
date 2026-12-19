@@ -57,7 +57,10 @@ final class DisplayManager {
     var activeCount: Int { displays.filter { $0.isActive }.count }
     var hasDisconnected: Bool { displays.contains { !$0.isActive && $0.isAvailable } }
 
-    func canDisconnect(_ d: DisplayItem) -> Bool { !(d.isActive && activeCount <= 1) }
+    /// Au moins un écran doit rester actif : on compte les écrans réellement actifs côté système.
+    func canDisconnect(_ d: DisplayItem) -> Bool { !(d.isActive && liveActiveCount <= 1) }
+
+    private var liveActiveCount: Int { list(CGGetActiveDisplayList).count }
 
     func refresh() {
         let active = Set(list(CGGetActiveDisplayList))
@@ -96,9 +99,14 @@ final class DisplayManager {
     }
 
     func setEnabled(_ id: CGDirectDisplayID, _ enabled: Bool) {
-        if !enabled, let d = displays.first(where: { $0.id == id }), !canDisconnect(d) {
-            lastError = "Impossible de déconnecter le dernier écran actif."
-            return
+        if !enabled {
+            let active = list(CGGetActiveDisplayList)
+            guard active.contains(id) else { refresh(); return }
+            if active.count <= 1 {
+                lastError = "Impossible de déconnecter le dernier écran actif : au moins un écran doit rester connecté."
+                refresh()
+                return
+            }
         }
         lastError = nil
         var config: CGDisplayConfigRef?
