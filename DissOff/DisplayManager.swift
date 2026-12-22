@@ -14,6 +14,7 @@ struct DisplayItem: Identifiable, Equatable {
     var isBuiltin: Bool
     var isMain: Bool
     var isMirrored: Bool
+    var mirrorOf: CGDirectDisplayID? = nil   // écran recopié, si cet écran est en recopie
     var width: Int
     var height: Int
     var refreshRate: Double
@@ -62,7 +63,7 @@ final class DisplayManager {
     var hasDisconnected: Bool { displays.contains { !$0.isActive && $0.isAvailable } }
 
     /// Au moins un écran doit rester actif : on compte les écrans réellement actifs côté système.
-    func canDisconnect(_ d: DisplayItem) -> Bool { !(d.isActive && liveActiveCount <= 1) }
+    func canDisconnect(_ d: DisplayItem) -> Bool { d.mirrorOf != nil || !(d.isActive && liveActiveCount <= 1) }
 
     private var liveActiveCount: Int { list(CGGetActiveDisplayList).count }
 
@@ -76,14 +77,17 @@ final class DisplayManager {
 
         var items: [DisplayItem] = []
         for id in online {
-            let isActive = active.contains(id)
+            // Un écran en recopie est en ligne mais absent de la liste « active » : il reste connecté.
+            let master = CGDisplayMirrorsDisplay(id)
+            let mirrorOf: CGDirectDisplayID? = master == kCGNullDirectDisplay ? nil : master
+            let isActive = active.contains(id) || mirrorOf != nil
             let builtin = CGDisplayIsBuiltin(id) != 0
             let name = screens[id]?.localizedName ?? stored[id]?.name ?? (builtin ? "Écran intégré" : "Écran \(id)")
             let mode = CGDisplayCopyDisplayMode(id)
             let key = Self.stableKey(id, builtin: builtin)
             items.append(DisplayItem(
                 id: id, key: key, name: name, isActive: isActive, isBuiltin: builtin,
-                isMain: CGDisplayIsMain(id) != 0, isMirrored: CGDisplayIsInMirrorSet(id) != 0,
+                isMain: CGDisplayIsMain(id) != 0, isMirrored: CGDisplayIsInMirrorSet(id) != 0, mirrorOf: mirrorOf,
                 width: isActive ? (mode?.width ?? 0) : 0, height: isActive ? (mode?.height ?? 0) : 0,
                 refreshRate: isActive ? (mode?.refreshRate ?? 0) : 0, isAvailable: true))
             if isActive { stored[id] = StoredDisplay(id: id, name: name, builtin: builtin, key: key) }
@@ -103,11 +107,31 @@ final class DisplayManager {
         set { UserDefaults.standard.set(newValue.map(Int.init), forKey: "disabledIDs") }
     }
 
+    /// Définit le mode d'un écran : `master` = recopie de cet écran, `nil` = affichage étendu.
+    func setMirror(_ id: CGDirectDisplayID, of master: CGDirectDisplayID?) {
+        lastError = nil
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success else { lastError = "Configuration indisponible."; return }
+        let err = CGConfigureDisplayMirrorOfDisplay(config, id, master ?? kCGNullDirectDisplay)
+        guard err == .success else {
+            CGCancelDisplayConfiguration(config)
+            lastError = "Le système a refusé l’opération (code \(err.rawValue))."
+            return
+        }
+        // .forSession : un redémarrage rétablit la disposition d'origine.
+        let done = CGCompleteDisplayConfiguration(config, .forSession)
+        if done != .success { lastError = "Échec de l’application (code \(done.rawValue))."; return }
+        refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.refresh() }
+    }
+
     func setEnabled(_ id: CGDirectDisplayID, _ enabled: Bool) {
         if !enabled {
             let active = list(CGGetActiveDisplayList)
-            guard active.contains(id) else { refresh(); return }
-            if active.count <= 1 {
+            // Un écran en recopie n'est pas dans la liste « active » mais reste connecté.
+            let mirroring = CGDisplayMirrorsDisplay(id) != kCGNullDirectDisplay
+            guard active.contains(id) || mirroring else { refresh(); return }
+            if !mirroring && active.count <= 1 {
                 lastError = "Impossible de déconnecter le dernier écran actif : au moins un écran doit rester connecté."
                 refresh()
                 return

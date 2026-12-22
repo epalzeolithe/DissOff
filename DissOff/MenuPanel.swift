@@ -27,6 +27,35 @@ struct StatusPill: View {
     }
 }
 
+/// Choix du mode d'un écran externe : affichage étendu ou recopie d'un autre écran.
+struct DisplayModePicker: View {
+    @Environment(DisplayManager.self) private var manager
+    let display: DisplayItem
+
+    var body: some View {
+        // Écrans pouvant servir de source : tous les autres écrans actifs qui ne sont pas eux-mêmes en recopie.
+        let sources = manager.displays.filter { $0.id != display.id && $0.isActive && $0.mirrorOf == nil }
+        let label = display.mirrorOf.flatMap { m in manager.displays.first { $0.id == m }?.name }
+        Menu {
+            Button { manager.setMirror(display.id, of: nil) } label: {
+                Label("Affichage étendu", systemImage: display.mirrorOf == nil ? "checkmark" : "rectangle.split.2x1")
+            }
+            if !sources.isEmpty { Divider() }
+            ForEach(sources) { s in
+                Button { manager.setMirror(display.id, of: s.id) } label: {
+                    Label("Recopie de \(s.name)", systemImage: display.mirrorOf == s.id ? "checkmark" : "rectangle.on.rectangle")
+                }
+            }
+        } label: {
+            Label(label.map { "Recopie de \($0)" } ?? "Affichage étendu",
+                  systemImage: display.mirrorOf == nil ? "rectangle.split.2x1" : "rectangle.on.rectangle")
+                .font(.caption)
+        }
+        .menuStyle(.button).buttonStyle(.plain).foregroundStyle(.secondary)
+        .fixedSize()
+    }
+}
+
 struct MenuPanel: View {
     @Environment(DisplayManager.self) private var manager
     @Environment(\.openWindow) private var openWindow
@@ -78,7 +107,10 @@ struct MenuPanel: View {
         return HStack(spacing: 10) {
             Image(systemName: d.isBuiltin ? "laptopcomputer" : "display")
                 .font(.title3).foregroundStyle(color).frame(width: 26)
-            Text(d.name).font(.subheadline.weight(.medium)).lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(d.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                if !d.isBuiltin && d.isActive { DisplayModePicker(display: d) }
+            }
             Spacer(minLength: 4)
             if let sc = manager.shortcuts[d.key] {
                 Text(sc.display).font(.caption.monospaced()).foregroundStyle(.secondary)
